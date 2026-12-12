@@ -1,29 +1,52 @@
 package controleurs;
 
-import domaine.reservations.Priorite;
-import temporaire.BaseTemporaire;
+import domaine.reservations.AttributionAvecPriorite;
+import domaine.reservations.AttributionSansPriorite;
+import domaine.reservations.RegistreReservations;
+import domaine.reservations.Reservation;
+import domaine.reservations.ServiceDisponibilite;
+import domaine.vehicules.Place;
+import domaine.vehicules.Priorite;
+import domaine.vehicules.TypeSection;
+import domaine.voyages.CatalogueVoyages;
+import domaine.voyages.Voyage;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
-//fake
 public class ControleurReservation {
 
-    private final BaseTemporaire base = BaseTemporaire.get();
+    private final Systeme systeme;
+    private final CatalogueVoyages catalogue;
+    private final RegistreReservations reservations;
+    private final ServiceDisponibilite disponibilite;
+
+    public ControleurReservation(Systeme systeme) {
+        this.systeme = systeme;
+        this.catalogue = systeme.getVoyages();
+        this.reservations = systeme.getReservations();
+        this.disponibilite = new ServiceDisponibilite(reservations);
+    }
 
     public DetailsReservation reserver(String numeroVoyage, String typeSection, Priorite preference) {
-        LocalDateTime t = LocalDateTime.now();
-        BaseTemporaire.Voyage v = base.voyages.get(numeroVoyage);
-        if (v == null) throw new IllegalArgumentException("Voyage introuvable : " + numeroVoyage);
-        BaseTemporaire.Section s = base.section(v, typeSection);
-        if (s == null) throw new IllegalArgumentException("Ce voyage n'a pas de section " + typeSection + ".");
-        int prises = base.reservees(v, s.type, t);
-        if (prises >= s.places) throw new IllegalArgumentException("Aucune place disponible dans la section " + s.type + ".");
-        String place = s.capacite > 0 ? "Cabine " + (prises + 1)
-                : s.type + (prises / 6 + 1) + "ABCDEF".charAt(preference == Priorite.FENETRE ? 0 : preference == Priorite.AILE ? 2 : prises % 6);
-        BaseTemporaire.Exploitant e = base.exploitants.get(v.exploitant);
-        double prix = (e == null ? 0 : e.pleinTarif) * s.pourcentage;
-        BaseTemporaire.Reservation r = base.creerReservation(v.numero, s.type, place, prix, t.plusHours(24));
-        base.changement();   // une reservation doit aussi notifier (exemple du bonus)
-        return new DetailsReservation(r.numero, v.numero, place, prix, r.echeance);
+        LocalDateTime t = maintenant();
+        Voyage voyage = catalogue.trouver(numeroVoyage);
+        if (voyage == null) throw new IllegalArgumentException("Voyage introuvable : " + numeroVoyage);
+        TypeSection type = voyage.trouverTypeSection(typeSection);
+        if (type == null) throw new IllegalArgumentException("Ce voyage n'a pas de section " + typeSection + ".");
+        List<Place> placesLibres = disponibilite.getPlacesDisponibles(voyage, type, t);
+        disponibilite.setStrategy(preference == Priorite.AUCUNE
+                ? new AttributionSansPriorite() : new AttributionAvecPriorite());
+        Place place = disponibilite.choisirPlace(placesLibres, preference);
+        if (place == null) throw new IllegalArgumentException("Aucune place disponible pour cette sélection.");
+        Reservation reservation = new Reservation(reservations.nouveauNumero(), voyage, place, preference, t);
+        reservations.ajouter(reservation);
+        systeme.notifierChangement();   // les autres vues voient la place prise
+        return new DetailsReservation(reservation.getNumeroReservation(), voyage.getNumero(), place.getCode(),
+                reservation.getMontantAPayer(), reservation.getDateHeureExpiration());
+    }
+
+    public LocalDateTime maintenant() {
+        return LocalDateTime.now();
     }
 }

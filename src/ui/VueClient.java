@@ -1,9 +1,13 @@
 package ui;
 
 import controleurs.*;
-import domaine.reservations.Priorite;
+import domaine.localisation.LieuTransport;
+import domaine.reservations.ServiceDisponibilite;
+import domaine.vehicules.Priorite;
+import domaine.voyages.DatabaseSystemVoyage;
+import domaine.voyages.Voyage;
+import ui.affichage.VisiteurClient;
 import domaine.voyages.TypeVoyage;
-import generique.observation.DatabaseSystem;
 import generique.observation.Observer;
 
 import javax.swing.*;
@@ -12,7 +16,9 @@ import java.awt.*;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import domaine.localisation.TypeLieu;
-import temporaire.BaseTemporaire;
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -25,10 +31,12 @@ import java.util.List;
  */
 public class VueClient extends JFrame implements Observer {
 
-    private final DatabaseSystem subject;
-    private final ControleurRecherche controleurRecherche = new ControleurRecherche();
-    private final ControleurReservation controleurReservation = new ControleurReservation();
-    private final ControleurPaiement controleurPaiement = new ControleurPaiement();
+    private final DatabaseSystemVoyage subject;
+    private final ControleurRecherche controleurRecherche;
+    private final ControleurReservation controleurReservation;
+    private final ControleurPaiement controleurPaiement;
+    private final ServiceDisponibilite disponibilite;
+    private final JButton precedente = Ui.bouton("Précédente", false);
 
     private static final String TOUS = "(tous)";
 
@@ -51,9 +59,13 @@ public class VueClient extends JFrame implements Observer {
 
     private InfosRecherche derniereRecherche;
 
-    public VueClient(DatabaseSystem subject, int numero) {
+    public VueClient(Systeme systeme, int numero) {
         super("Client " + numero);
-        this.subject = subject;
+        this.subject = systeme.getSujet();
+        this.controleurRecherche = new ControleurRecherche(systeme);
+        this.controleurReservation = new ControleurReservation(systeme);
+        this.controleurPaiement = new ControleurPaiement(systeme);
+        this.disponibilite = new ServiceDisponibilite(systeme.getReservations());
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         date.setEnabled(false);
         date.setToolTipText("AAAA-MM-JJ : tapez ou utilisez les flèches");
@@ -64,6 +76,12 @@ public class VueClient extends JFrame implements Observer {
 
         JButton rechercher = Ui.bouton("Rechercher", true);
         rechercher.addActionListener(e -> rechercher());
+        precedente.setEnabled(false);
+        precedente.setToolTipText("Revient aux critères de la recherche d'avant (patron Memento)");
+        precedente.addActionListener(e -> recherchePrecedente());
+        JButton disponibilites = Ui.bouton("Disponibilités de la section", false);
+        disponibilites.setToolTipText("Tous les voyages de ce type qui ont encore de la place dans la section choisie");
+        disponibilites.addActionListener(e -> verifierDisponibilites());
         JButton reserver = Ui.bouton("Réserver le voyage choisi", true);
         reserver.addActionListener(e -> reserver());
         JButton payer = Ui.bouton("Payer la réservation choisie", false);
@@ -77,7 +95,8 @@ public class VueClient extends JFrame implements Observer {
                 .champ("", date)
                 .champ("Section", section)
 
-                .boutons(rechercher);
+                .boutons(rechercher, precedente)
+                .boutons(disponibilites);
         voyageChoisi.setFont(voyageChoisi.getFont().deriveFont(Font.BOLD));
         majVoyageChoisi();
         tableResultats.getSelectionModel().addListSelectionListener(e -> {
@@ -177,12 +196,16 @@ public class VueClient extends JFrame implements Observer {
             case TRAJET -> TypeLieu.GARE;
             case ITINERAIRE -> TypeLieu.PORT;
         };
+        // Pull (patron Observateur) : les lieux proposés sont ceux des voyages du catalogue (état du sujet)
+        Map<String, String> lieux = new LinkedHashMap<>();
+        for (Voyage v : subject.getState().tous()) {
+            for (LieuTransport l : v.getLieux()) {
+                if (l.getType() == tl) lieux.put(l.getCode(), l.getCode() + " - " + l.getVille());
+            }
+        }
         List<String> choix = new ArrayList<>();
         choix.add(TOUS);
-        //a remplacer par le vrai controleur des lieux
-        for (BaseTemporaire.Lieu l : BaseTemporaire.get().lieux.values()) {
-            if (l.type == tl) choix.add(l.code + " - " + l.ville);
-        }
+        choix.addAll(lieux.values());
         Ui.remplirListe(origine, choix);
         Ui.remplirListe(destination, choix);
     }
@@ -201,8 +224,62 @@ public class VueClient extends JFrame implements Observer {
             afficherMessage("Date invalide : utilisez le format AAAA-MM-JJ.", false);
             return;
         }
+        if (derniereRecherche != null) {
+            controleurRecherche.add(derniereRecherche.establish());   // sauvegarde des critères d'avant (Memento)
+        }
         derniereRecherche = new InfosRecherche((TypeVoyage) type.getSelectedItem(),
                 code(origine), code(destination), d, code(section));
+        precedente.setEnabled(controleurRecherche.aDesRecherchesPrecedentes());
+        lancerRecherche();
+    }
+
+    /** Remet les critères de la recherche d'avant dans le formulaire et la relance. */
+    private void recherchePrecedente() {
+        Memento m = controleurRecherche.get();
+        if (m == null || derniereRecherche == null) return;
+        derniereRecherche.restore(m);
+        precedente.setEnabled(controleurRecherche.aDesRecherchesPrecedentes());
+        type.setSelectedItem(derniereRecherche.typeVoyage());
+        choisir(origine, derniereRecherche.codeOrigine());
+        choisir(destination, derniereRecherche.codeDestination());
+        toutesDates.setSelected(derniereRecherche.date() == null);
+        date.setEnabled(derniereRecherche.date() != null);
+        if (derniereRecherche.date() != null) date.setValue(java.sql.Date.valueOf(derniereRecherche.date()));
+        choisir(section, derniereRecherche.typeSection());
+        lancerRecherche();
+    }
+
+    private static void choisir(JComboBox<String> liste, String code) {
+        for (int i = 0; i < liste.getItemCount(); i++) {
+            if (code(liste.getItemAt(i)).equals(code == null ? "" : code)) {
+                liste.setSelectedIndex(i);
+                return;
+            }
+        }
+    }
+
+    private static String code(String libelle) {
+        if (libelle == null || TOUS.equals(libelle)) return "";
+        return libelle.split(" - ")[0].trim();
+    }
+
+    /** Patron Visiteur : VisiteurClient parcourt le catalogue et garde les voyages qui ont de la place. */
+    private void verifierDisponibilites() {
+        String codeSection = code(section);
+        if (codeSection.isEmpty()) return;
+        VisiteurClient visiteur = new VisiteurClient(codeSection.charAt(0), disponibilite, LocalDateTime.now());
+        for (Voyage v : subject.getState().tous()) {
+            if (v.getType() == type.getSelectedItem()) v.accepter(visiteur);
+        }
+        JTextArea texte = new JTextArea(visiteur.getLignes().isEmpty() ? "Aucune place libre dans cette section."
+                : String.join("\n", visiteur.getLignes()));
+        texte.setEditable(false);
+        texte.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+        JOptionPane.showMessageDialog(this, new JScrollPane(texte), "Disponibilités - section " + codeSection,
+                JOptionPane.PLAIN_MESSAGE);
+    }
+
+    private void lancerRecherche() {
         List<DetailsVoyage> voyages = controleurRecherche.rechercher(derniereRecherche);
         afficherResultats(voyages);
         afficherMessage(voyages.isEmpty() ? "Aucun voyage ne correspond à la recherche. Essayez d'élargir les critères."

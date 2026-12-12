@@ -1,46 +1,75 @@
 package controleurs;
 
+import controleurs.fabriques.AbstractFactory;
+import domaine.localisation.LieuTransport;
+import domaine.localisation.RegistreLieux;
 import domaine.localisation.TypeLieu;
-import temporaire.BaseTemporaire;
+import domaine.voyages.CatalogueVoyages;
 
-//fake
+import java.util.List;
+
 public class ControleurLieu {
 
-    private final BaseTemporaire base = BaseTemporaire.get();
+    private final Systeme systeme;
+    private final RegistreLieux lieux;
+    private final CatalogueVoyages catalogue;
 
-    public void creerLieu(TypeLieu type, InfosLieu infos) {
-        if (infos.code().isBlank()) throw new IllegalArgumentException("Le code est obligatoire.");
-        if (base.lieux.containsKey(infos.code())) throw new IllegalArgumentException("Le code " + infos.code() + " existe déjà.");
-        base.creerLieu(type, infos.code(), infos.ville());
-        base.changement();
+    public ControleurLieu(Systeme systeme) {
+        this.systeme = systeme;
+        this.lieux = systeme.getLieux();
+        this.catalogue = systeme.getVoyages();
+    }
+
+    public LieuTransport creerLieu(TypeLieu type, InfosLieu infos) {
+        valider(infos);
+        LieuTransport l = AbstractFactory.pour(type).createLieuTransport(infos);
+        lieux.ajouter(l);
+        systeme.notifierChangement();
+        return l;
     }
 
     public void modifierLieu(TypeLieu type, String code, InfosLieu nouvellesInformations) {
-        BaseTemporaire.Lieu l = trouver(type, code);
-        if (!code.equals(nouvellesInformations.code())) {
-            if (base.lieux.containsKey(nouvellesInformations.code())) throw new IllegalArgumentException("Le code " + nouvellesInformations.code() + " existe déjà.");
-            base.lieux.remove(code);
-            l.code = nouvellesInformations.code();
-            base.lieux.put(l.code, l);
+        LieuTransport l = trouver(type, code);
+        String nouveauCode = nouvellesInformations.code();
+        valider(nouvellesInformations);
+        if (!code.equalsIgnoreCase(nouveauCode) && lieux.contient(nouveauCode)) {
+            throw new IllegalArgumentException("Le code " + nouveauCode + " existe déjà.");
         }
-        l.ville = nouvellesInformations.ville();
-        base.changement();
+        lieux.retirer(code);
+        l.setCode(nouveauCode);
+        l.setVille(nouvellesInformations.ville());
+        lieux.ajouter(l);
+        systeme.notifierChangement();
     }
 
     public void supprimerLieu(TypeLieu type, String code) {
-        trouver(type, code);
-        base.lieux.remove(code);
-        base.changement();
+        LieuTransport l = trouver(type, code);
+        if (!catalogue.selectionnerParLieu(l).isEmpty()) {
+            throw new IllegalArgumentException("Le lieu " + code + " est utilisé par un voyage.");
+        }
+        lieux.retirer(code);
+        systeme.notifierChangement();
     }
 
     public InfosLieu rechercherLieu(TypeLieu type, String code) {
-        BaseTemporaire.Lieu l = trouver(type, code);
-        return new InfosLieu(l.code, l.ville);
+        LieuTransport l = trouver(type, code);
+        return new InfosLieu(l.getCode(), l.getVille());
     }
 
-    private BaseTemporaire.Lieu trouver(TypeLieu type, String code) {
-        BaseTemporaire.Lieu l = base.lieux.get(code);
-        if (l == null || l.type != type) throw new IllegalArgumentException("Lieu introuvable : " + type + " " + code);
+    public List<LieuTransport> listerLieux() {
+        return lieux.tous();
+    }
+
+    LieuTransport trouver(TypeLieu type, String code) {
+        LieuTransport l = lieux.trouver(code);
+        if (l == null || l.getType() != type) throw new IllegalArgumentException("Lieu introuvable : " + type + " " + code);
         return l;
+    }
+
+    private static void valider(InfosLieu infos) {
+        if (infos.code() == null || !infos.code().matches("[A-Z]{3}")) {
+            throw new IllegalArgumentException("Le code d'un lieu a exactement 3 lettres majuscules.");
+        }
+        if (infos.ville() == null || infos.ville().isBlank()) throw new IllegalArgumentException("La ville est obligatoire.");
     }
 }

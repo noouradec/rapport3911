@@ -1,7 +1,7 @@
 package ui;
 
-import generique.observation.DatabaseSystem;
-import temporaire.BaseTemporaire;
+import controleurs.DonneesDemo;
+import controleurs.Systeme;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -13,7 +13,7 @@ public class VuePrincipale extends JFrame {
     private int nbClients = 0;
     private int nbAdmins = 0;
 
-    public VuePrincipale(DatabaseSystem sujet) {
+    public VuePrincipale(Systeme systeme) {
         super("Système de réservation de voyages");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
 
@@ -21,8 +21,8 @@ public class VuePrincipale extends JFrame {
         JButton client = Ui.bouton("Ouvrir une fenêtre client", true);
         admin.setPreferredSize(new Dimension(320, 48));
         client.setPreferredSize(new Dimension(320, 48));
-        admin.addActionListener(e -> new VueAdministrateur(sujet, ++nbAdmins).setVisible(true));
-        client.addActionListener(e -> new VueClient(sujet, ++nbClients).setVisible(true));
+        admin.addActionListener(e -> new VueAdministrateur(systeme, ++nbAdmins).setVisible(true));
+        client.addActionListener(e -> new VueClient(systeme, ++nbClients).setVisible(true));
 
         JPanel boutons = new JPanel(new GridLayout(2, 1, 12, 12));
         boutons.setBorder(new EmptyBorder(24, 40, 24, 40));
@@ -40,8 +40,9 @@ public class VuePrincipale extends JFrame {
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
             Ui.installerApparence();
-            // A remplacer par le vrai DatabaseSystemVoyage
-            new VuePrincipale(BaseTemporaire.get()).setVisible(true);
+            Systeme systeme = new Systeme();
+            DonneesDemo.charger(systeme);
+            new VuePrincipale(systeme).setVisible(true);
         });
     }
 }

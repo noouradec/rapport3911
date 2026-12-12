@@ -1,37 +1,40 @@
 package controleurs;
 
+import domaine.exploitants.Exploitant;
+import domaine.exploitants.RegistreExploitants;
 import domaine.exploitants.TypeExploitant;
+import domaine.localisation.LieuTransport;
+import domaine.localisation.RegistreLieux;
 import domaine.localisation.TypeLieu;
-import temporaire.BaseTemporaire;
+import domaine.voyages.CatalogueVoyages;
+import domaine.voyages.Voyage;
 
-import java.util.ArrayList;
 import java.util.List;
 
-/**
- * fake Dans le design, ces operations retournent des List<Voyage>
- * que la vue affiche avec VisiteurAdmin mais ici, elles retournent deja les lignes
- */
+/** Consultation des voyages par l'administrateur. La vue les affiche avec VisiteurAdmin. */
 public class ControleurConsultation {
 
-    private final BaseTemporaire base = BaseTemporaire.get();
+    private final CatalogueVoyages catalogue;
+    private final RegistreLieux lieux;
+    private final RegistreExploitants exploitants;
 
-    public List<String> consulterVoyagesParLieu(TypeLieu typeLieu, String codeLieu) {
-        BaseTemporaire.Lieu l = base.lieux.get(codeLieu);
-        if (l == null || l.type != typeLieu) throw new IllegalArgumentException("Lieu introuvable : " + typeLieu + " " + codeLieu);
-        List<String> res = new ArrayList<>();
-        for (BaseTemporaire.Voyage v : base.voyages.values()) {
-            if (v.lieux.contains(codeLieu)) res.add(base.ligneAdmin(v));
-        }
-        return res;
+    public ControleurConsultation(Systeme systeme) {
+        this.catalogue = systeme.getVoyages();
+        this.lieux = systeme.getLieux();
+        this.exploitants = systeme.getExploitants();
     }
 
-    public List<String> consulterVoyagesParExploitant(TypeExploitant typeExploitant, String codeExploitant) {
-        BaseTemporaire.Exploitant e = base.exploitants.get(codeExploitant);
-        if (e == null || e.type != typeExploitant) throw new IllegalArgumentException("Exploitant introuvable : " + typeExploitant + " " + codeExploitant);
-        List<String> res = new ArrayList<>();
-        for (BaseTemporaire.Voyage v : base.voyages.values()) {
-            if (v.exploitant.equals(codeExploitant)) res.add(base.ligneAdmin(v));
+    public List<Voyage> consulterVoyagesParLieu(TypeLieu typeLieu, String codeLieu) {
+        LieuTransport l = lieux.trouver(codeLieu);
+        if (l == null || l.getType() != typeLieu) throw new IllegalArgumentException("Lieu introuvable : " + typeLieu + " " + codeLieu);
+        return catalogue.selectionnerParLieu(l);
+    }
+
+    public List<Voyage> consulterVoyagesParExploitant(TypeExploitant typeExploitant, String codeExploitant) {
+        Exploitant e = exploitants.trouver(codeExploitant);
+        if (e == null || e.getType() != typeExploitant) {
+            throw new IllegalArgumentException("Exploitant introuvable : " + typeExploitant + " " + codeExploitant);
         }
-        return res;
+        return catalogue.selectionnerParExploitant(e);
     }
 }

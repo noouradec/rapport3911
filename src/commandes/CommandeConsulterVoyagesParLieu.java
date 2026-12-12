@@ -2,6 +2,7 @@ package commandes;
 
 import controleurs.ControleurConsultation;
 import domaine.localisation.TypeLieu;
+import domaine.voyages.Voyage;
 import generique.execution.Commande;
 
 import java.util.List;
@@ -11,7 +12,7 @@ public class CommandeConsulterVoyagesParLieu implements Commande {
     private final ControleurConsultation recepteur;
     private final TypeLieu typeLieu;
     private final String codeLieu;
-    private List<String> resultat = List.of();
+    private List<Voyage> resultat = List.of();
 
     public CommandeConsulterVoyagesParLieu(ControleurConsultation recepteur, TypeLieu typeLieu, String codeLieu) {
         this.recepteur = recepteur; this.typeLieu = typeLieu; this.codeLieu = codeLieu;
@@ -19,5 +20,5 @@ public class CommandeConsulterVoyagesParLieu implements Commande {
 
     @Override public void execute() { resultat = recepteur.consulterVoyagesParLieu(typeLieu, codeLieu); }
 
-    public List<String> getResultat() { return resultat; }
+    public List<Voyage> getResultat() { return resultat; }
 }

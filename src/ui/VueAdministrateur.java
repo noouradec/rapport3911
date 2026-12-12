@@ -8,9 +8,14 @@ import domaine.voyages.TypeVoyage;
 import generique.execution.Commande;
 import generique.execution.CommandeAnnulable;
 import generique.execution.InvokerCommandes;
-import generique.observation.DatabaseSystem;
+import domaine.exploitants.Exploitant;
+import domaine.localisation.LieuTransport;
+import domaine.reservations.ServiceDisponibilite;
+import domaine.voyages.DatabaseSystemVoyage;
+import domaine.voyages.Voyage;
+import ui.affichage.VisiteurAdmin;
 import generique.observation.Observer;
-import temporaire.BaseTemporaire;
+import java.time.LocalDateTime;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -28,13 +33,14 @@ import java.util.List;
  */
 public class VueAdministrateur extends JFrame implements Observer {
 
-    private final DatabaseSystem subject;
+    private final DatabaseSystemVoyage subject;
     private final InvokerCommandes invoker = new InvokerCommandes();
-    private final ControleurLieu controleurLieu = new ControleurLieu();
-    private final ControleurExploitant controleurExploitant = new ControleurExploitant();
-    private final ControleurVoyage controleurVoyage = new ControleurVoyage();
-    private final ControleurSection controleurSection = new ControleurSection();
-    private final ControleurConsultation controleurConsultation = new ControleurConsultation();
+    private final ControleurLieu controleurLieu;
+    private final ControleurExploitant controleurExploitant;
+    private final ControleurVoyage controleurVoyage;
+    private final ControleurSection controleurSection;
+    private final ControleurConsultation controleurConsultation;
+    private final ServiceDisponibilite disponibilite;
 
     private final JLabel statut = Ui.barreStatut();
     private final JButton annuler = Ui.bouton("Annuler la dernière opération", false);
@@ -91,9 +97,15 @@ public class VueAdministrateur extends JFrame implements Observer {
     private final JTextField cCodeExploitant = new JTextField(8);
     private final DefaultListModel<String> consultation = new DefaultListModel<>();
 
-    public VueAdministrateur(DatabaseSystem subject, int numero) {
+    public VueAdministrateur(Systeme systeme, int numero) {
         super("Administrateur " + numero);
-        this.subject = subject;
+        this.subject = systeme.getSujet();
+        this.controleurLieu = new ControleurLieu(systeme);
+        this.controleurExploitant = new ControleurExploitant(systeme);
+        this.controleurVoyage = new ControleurVoyage(systeme);
+        this.controleurSection = new ControleurSection(systeme);
+        this.controleurConsultation = new ControleurConsultation(systeme);
+        this.disponibilite = new ServiceDisponibilite(systeme.getReservations());
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
         JTabbedPane onglets = new JTabbedPane();
@@ -146,21 +158,44 @@ public class VueAdministrateur extends JFrame implements Observer {
 
     private void rafraichir() {
         consulterVoyages();
-        //a remplacer par un vrai
-        remplir(lieux, tableLieux, BaseTemporaire.get().lignesLieux(), 1);
-        remplir(exploitants, tableExploitants, BaseTemporaire.get().lignesExploitants(), 1);
+        List<String[]> lignesLieux = new ArrayList<>();
+        for (LieuTransport l : controleurLieu.listerLieux()) {
+            lignesLieux.add(new String[]{l.getType().name(), l.getCode(), l.getVille()});
+        }
+        remplir(lieux, tableLieux, lignesLieux, 1);
+        List<String[]> lignesExploitants = new ArrayList<>();
+        List<String> codesExploitants = new ArrayList<>();
+        for (Exploitant e : controleurExploitant.listerExploitants()) {
+            lignesExploitants.add(new String[]{e.getType().name(), e.getCode(), e.getNom(),
+                    String.format("%.2f $", e.getPleinTarif())});
+            codesExploitants.add(e.getCode());
+        }
+        remplir(exploitants, tableExploitants, lignesExploitants, 1);
         majListes = true;
-        Ui.remplirListe(vExploitant, BaseTemporaire.get().exploitants.keySet());
-        Ui.remplirListe(vVehicule, BaseTemporaire.get().vehicules.keySet());
-        Ui.remplirListe(sVehicule, BaseTemporaire.get().vehicules.keySet());
+        Ui.remplirListe(vExploitant, codesExploitants);
+        Ui.remplirListe(vVehicule, controleurSection.listerVehicules());
+        Ui.remplirListe(sVehicule, controleurSection.listerVehicules());
         majListes = false;
     }
 
+    /** Pull (patron Observateur) : relit l'état du sujet et l'affiche avec VisiteurAdmin (patron Visiteur). */
     public void consulterVoyages() {
         String choisi = listeVoyages.getSelectedValue();
         voyages.clear();
-        BaseTemporaire.get().lignesVoyagesAdmin().forEach(voyages::addElement);
+        lignesAdmin(subject.getState().tous()).forEach(voyages::addElement);
         if (choisi != null) listeVoyages.setSelectedValue(choisi, false);
+    }
+
+    /** Une ligne par voyage : genre et numéro (pour la sélection), puis la ligne produite par VisiteurAdmin. */
+    private List<String> lignesAdmin(List<Voyage> liste) {
+        VisiteurAdmin visiteur = new VisiteurAdmin(disponibilite, LocalDateTime.now());
+        subject.getState().accepter(visiteur);   // le catalogue passe le visiteur à chacun de ses voyages
+        List<String> res = new ArrayList<>();
+        for (int i = 0; i < liste.size(); i++) {
+            Voyage v = liste.get(i);
+            res.add(String.format("%-10s %-6s %s", v.getType(), v.getNumero(), visiteur.getLignes().get(i)));
+        }
+        return res;
     }
 
     private static void remplir(DefaultTableModel modele, JTable table, List<String[]> lignes, int colonneCle) {
@@ -467,7 +502,7 @@ public class VueAdministrateur extends JFrame implements Observer {
                         (Integer) sections.getValueAt(i, 2), ((Integer) sections.getValueAt(i, 3)) / 100.0,
                         cap instanceof Integer n ? n : 0));
             }
-            executer(new CommandeConfigurerSections(controleurSection, code, liste), "Véhicule " + code + " enregistré.");
+            executer(new CommandeConfigurerSections(controleurSection, genre(), code, liste), "Véhicule " + code + " enregistré.");
         });
 
         Ui.Formulaire vehicule = new Ui.Formulaire("Véhicule")
@@ -563,9 +598,7 @@ public class VueAdministrateur extends JFrame implements Observer {
             return;
         }
         // usage du vehicule : celui des voyages qui l'utilisent, sinon deduit des sections
-        TypeVoyage g = null;
-        for (BaseTemporaire.Voyage v : BaseTemporaire.get().voyages.values()) if (v.vehicule.equals(code)) g = v.type;
-        if (g == null) g = liste.get(0).capaciteMaxParCabine() > 0 ? TypeVoyage.ITINERAIRE : TypeVoyage.VOL;
+        TypeVoyage g = controleurSection.genreDe(code);
         majListes = true;
         sGenre.setSelectedIndex(g.ordinal());
         majListes = false;
@@ -606,9 +639,11 @@ public class VueAdministrateur extends JFrame implements Observer {
         return deuxColonnes(Ui.defilement(liste, "Résultat"), formulaires);
     }
 
-    private void afficherConsultation(List<String> lignes) {
+    private void afficherConsultation(List<Voyage> resultat) {
         consultation.clear();
-        lignes.forEach(consultation::addElement);
-        Ui.succes(statut, lignes.size() + " voyage(s).");
+        VisiteurAdmin visiteur = new VisiteurAdmin(disponibilite, LocalDateTime.now());
+        for (Voyage v : resultat) v.accepter(visiteur);
+        visiteur.getLignes().forEach(consultation::addElement);
+        Ui.succes(statut, resultat.size() + " voyage(s).");
     }
 }
