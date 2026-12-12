@@ -19,7 +19,7 @@ public class Reservation implements ElementAPayer {
     private final Priorite preference;
     private final LocalDateTime dateHeureCreation;
     private final LocalDateTime dateHeureExpiration;
-    private StatutReservation statut = StatutReservation.EN_ATTENTE;
+    private EtatReservation etat;
     private Passager passager;
     private Paiement paiement;
 
@@ -30,6 +30,7 @@ public class Reservation implements ElementAPayer {
         this.preference = preference;
         this.dateHeureCreation = t;
         this.dateHeureExpiration = t.plusHours(HEURES_POUR_PAYER);
+        this.etat = new ReservationEnAttente(this);
     }
 
     public String getNumeroReservation() { return numeroReservation; }
@@ -38,17 +39,25 @@ public class Reservation implements ElementAPayer {
     public Priorite getPreference() { return preference; }
     public LocalDateTime getDateHeureCreation() { return dateHeureCreation; }
     public LocalDateTime getDateHeureExpiration() { return dateHeureExpiration; }
-    public StatutReservation getStatut() { return statut; }
     public Passager getPassager() { return passager; }
     public Paiement getPaiement() { return paiement; }
 
-    public boolean estExpiree(LocalDateTime t) {
-        return statut == StatutReservation.EN_ATTENTE && !t.isBefore(dateHeureExpiration);
+    /** Changement d'état, fait par l'état lui-même (patron État). */
+    void setEtat(EtatReservation etat) {
+        this.etat = etat;
+    }
+
+    public boolean estConfirmee() {
+        return paiement != null;
+    }
+
+    public boolean estExpirer(LocalDateTime t) {
+        return etat.estExpirer(t);
     }
 
     /** Une réservation active bloque sa place : payée, ou pas encore expirée. */
     public boolean estActive(LocalDateTime t) {
-        return statut == StatutReservation.CONFIRMEE || !estExpiree(t);
+        return etat.estActive(t);
     }
 
     public void associerPassager(Passager p) {
@@ -62,12 +71,12 @@ public class Reservation implements ElementAPayer {
 
     @Override
     public boolean estPayable(LocalDateTime t) {
-        return statut == StatutReservation.EN_ATTENTE && !estExpiree(t);
+        return etat.estPayable(t);
     }
 
     @Override
     public void marquerPayee(Paiement p) {
+        etat.marquerPayee(p);
         this.paiement = p;
-        this.statut = StatutReservation.CONFIRMEE;
     }
 }

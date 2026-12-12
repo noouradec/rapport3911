@@ -22,17 +22,13 @@ public class RegistreReservations extends Registre<Reservation> {
         return selectionner(r -> r.getVoyage() == v && r.estActive(t));
     }
 
-    public List<Reservation> enAttente() {
-        return selectionner(r -> r.getStatut() == StatutReservation.EN_ATTENTE);
-    }
-
     public List<Reservation> duVoyage(Voyage v) {
         return selectionner(r -> r.getVoyage() == v);
     }
 
     /** Un passager ne peut avoir qu'une réservation confirmée par voyage. */
     public boolean existeConfirmee(Voyage v, String numeroPasseport) {
-        return !selectionner(r -> r.getVoyage() == v && r.getStatut() == StatutReservation.CONFIRMEE
+        return !selectionner(r -> r.getVoyage() == v && r.estConfirmee()
                 && r.getPassager() != null && r.getPassager().getNumeroPasseport().equalsIgnoreCase(numeroPasseport))
                 .isEmpty();
     }
