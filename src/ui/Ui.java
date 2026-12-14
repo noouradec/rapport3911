@@ -23,6 +23,31 @@ final class Ui {
 
     private Ui() { }
 
+    /**
+     * Taille de départ d'une fenêtre : 90 % de la zone utile de l'écran (sans la barre des tâches),
+     * mais au moins la taille donnée, sauf si l'écran est plus petit.
+     */
+    static void tailleSelonEcran(Window f, int largeurMin, int hauteurMin) {
+        Rectangle zone = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        int largeur = Math.min(zone.width, Math.max(largeurMin, zone.width * 9 / 10));
+        int hauteur = Math.min(zone.height, Math.max(hauteurMin, zone.height * 9 / 10));
+        f.setSize(largeur, hauteur);
+    }
+
+    /** Liste dont l'infobulle montre la ligne survolée en entier, utile quand elle dépasse la largeur visible. */
+    static JList<String> listeAvecInfobulle(ListModel<String> modele) {
+        JList<String> liste = new JList<>(modele) {
+            @Override
+            public String getToolTipText(java.awt.event.MouseEvent e) {
+                int i = locationToIndex(e.getPoint());
+                if (i < 0 || !getCellBounds(i, i).contains(e.getPoint())) return null;
+                return getModel().getElementAt(i);
+            }
+        };
+        ToolTipManager.sharedInstance().registerComponent(liste);
+        return liste;
+    }
+
     static void installerApparence() {
         try {
             for (UIManager.LookAndFeelInfo info : UIManager.getInstalledLookAndFeels()) {

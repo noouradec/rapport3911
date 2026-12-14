@@ -47,7 +47,7 @@ public class VueAdministrateur extends JFrame implements Observer {
 
     // Voyages
     private final DefaultListModel<String> voyages = new DefaultListModel<>();
-    private final JList<String> listeVoyages = new JList<>(voyages);
+    private final JList<String> listeVoyages = Ui.listeAvecInfobulle(voyages);
     private final JComboBox<TypeVoyage> vType = new JComboBox<>(TypeVoyage.values());
     private final JTextField vNumero = new JTextField(10);
     private final JComboBox<String> vExploitant = new JComboBox<>();
@@ -135,7 +135,7 @@ public class VueAdministrateur extends JFrame implements Observer {
         add(Ui.entete("Administrateur " + numero, "Lieux, exploitants, voyages et sections"), BorderLayout.NORTH);
         add(onglets, BorderLayout.CENTER);
         add(bas, BorderLayout.SOUTH);
-        setSize(1180, 740);
+        Ui.tailleSelonEcran(this, 1180, 740);
         setLocationByPlatform(true);
 
         subject.attach(this);
@@ -238,13 +238,24 @@ public class VueAdministrateur extends JFrame implements Observer {
         annuler.setEnabled(invoker.peutAnnuler());
     }
 
+    /**
+     * Liste à gauche, formulaire à droite, séparés par une barre déplaçable :
+     * l'espace gagné en agrandissant la fenêtre va à la liste, qui défile au besoin.
+     */
     private static JPanel deuxColonnes(Component gauche, JComponent droite) {
-        JPanel p = new JPanel(new BorderLayout(10, 0));
-        p.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         JScrollPane d = Ui.defilementVertical(droite);
         d.setPreferredSize(new Dimension(350, 0));
-        p.add(gauche, BorderLayout.CENTER);
-        p.add(d, BorderLayout.EAST);
+        d.setMinimumSize(new Dimension(320, 0));          // en dessous, les champs du formulaire sont coupés
+        gauche.setPreferredSize(new Dimension(300, 0));   // la liste prend le reste de la largeur
+        gauche.setMinimumSize(new Dimension(200, 0));
+        JSplitPane separation = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, gauche, d);
+        separation.setResizeWeight(1.0);
+        separation.setContinuousLayout(true);
+        separation.setBorder(null);
+        separation.setDividerSize(8);
+        JPanel p = new JPanel(new BorderLayout());
+        p.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        p.add(separation, BorderLayout.CENTER);
         return p;
     }
 
@@ -615,7 +626,7 @@ public class VueAdministrateur extends JFrame implements Observer {
 
 
     private JPanel ongletConsultation() {
-        JList<String> liste = new JList<>(consultation);
+        JList<String> liste = Ui.listeAvecInfobulle(consultation);
         liste.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
         liste.setFixedCellHeight(24);
         JButton parLieu = Ui.bouton("Consulter", true);

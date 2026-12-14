@@ -148,7 +148,7 @@ public class VueClient extends JFrame implements Observer {
         add(Ui.entete("Client " + numero, "Rechercher, réserver et payer un voyage"), BorderLayout.NORTH);
         add(centre, BorderLayout.CENTER);
         add(statut, BorderLayout.SOUTH);
-        setSize(1260, 760);
+        Ui.tailleSelonEcran(this, 1260, 760);
         afficherMessage("Choisissez vos critères à gauche, puis cliquez sur Rechercher.", true);
         setLocationByPlatform(true);
 

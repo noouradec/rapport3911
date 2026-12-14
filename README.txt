@@ -1,13 +1,23 @@
 INTERFACE GRAPHIQUE (BONUS)
 ===========================
 
-Lancer
+Lancer (Java 17 ou plus, depuis le dossier qui contient src)
 ------
-Depuis le dossier qui contient src (Java 17 ou plus) :
+Linux / macOS / Git Bash :
     javac -d out $(find src -name "*.java")
     java -cp out ui.VuePrincipale
-Sous Windows, le plus simple est d'ouvrir le dossier dans l'IDE et de lancer
-ui.VuePrincipale.
+
+Windows (PowerShell) :
+    javac -d out (Get-ChildItem -Recurse src -Filter *.java).FullName
+    java -cp out ui.VuePrincipale
+
+Windows (cmd) :
+    dir /s /b src\*.java > sources.txt
+    javac -d out @sources.txt
+    java -cp out ui.VuePrincipale
+
+Ou ouvrir le dossier dans un IDE 
+et lancer la classe ui.VuePrincipale.
 
 Organisation (paquets = paquets du design)
 ui/                     VuePrincipale (main), VueClient, VueAdministrateur, Ui 
