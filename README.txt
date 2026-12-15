@@ -22,12 +22,12 @@ et lancer la classe ui.VuePrincipale.
 Organisation (paquets = paquets du design)
 ui/                     VuePrincipale (main), VueClient, VueAdministrateur, Ui 
 commandes/              les 16 commandes concretes
-generique/execution/    Commande, CommandeAnnulable, InvokerCommandes      -> bon normalement
-generique/observation/  Observer, DatabaseSystem                            -> bon normalement
-controleurs/            Infos*, Details*, RecuPaiement (DTO)               -> a remplacer par les vrais controllers
-                        Controleur*                                         -> TEMPORAIRES (signatures du design)
-domaine/...             TypeLieu, TypeExploitant, TypeVoyage, Priorite      -> a fusionner avec les tiens
-temporaire/             BaseTemporaire (donnees inventees + sujet)         -> A SUPPRIMER
+generique/execution/    Commande, CommandeAnnulable, InvokerCommandes    
+generique/observation/  Observer, DatabaseSystem                            
+controleurs/            Infos*, Details*, RecuPaiement (DTO)            
+                        Controleur*                                         
+domaine/...             TypeLieu, TypeExploitant, TypeVoyage, Priorite      
+=
 
 
 - Plusieurs fenetres client et administrateur en meme temps, synchronisees
