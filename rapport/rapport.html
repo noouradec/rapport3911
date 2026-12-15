@@ -256,7 +256,7 @@ figure.diagramme figcaption { margin-top:10px; font-size:18px; font-style:italic
 <figcaption>Figure 5 - Patron Stratégie : diagramme de classes</figcaption>
 </figure>
 <figure class="diagramme">
-    <img alt="diagramme de séquence stratégie" src="./images/03_strategie_sequence.png">
+    <img alt="diagramme de séquence stratégie" src="./images/reserverstrategyseq.jpg">
 <figcaption>Figure 6 - Patron Stratégie : diagramme de séquence</figcaption>
 </figure>
 <p><code>ServiceDisponibilite</code> est le contexte. Il calcule les places libres d'une section, puis demande à sa stratégie (<code>StrategieAttributionSiege</code>) de choisir la place adéquate parmi elles avec <code>choisirPlace(places, preference)</code>. <code>AttributionAvecPriorite</code> cherche une place qui correspond à la priorité du client (allée ou fenêtre).&nbsp;<code>AttributionSansPriorite</code> prend la première place libre. Cela est surtout pertinent pour les cabines, car il n'y a pas de priorité.</p>
@@ -283,13 +283,14 @@ figure.diagramme figcaption { margin-top:10px; font-size:18px; font-style:italic
     <img alt="diagramme de séquence commande" src="./images/05_commande_sequence.png">
 <figcaption>Figure 10 - Patron Commande : diagramme de séquence</figcaption>
 </figure>
+<p>Les rôles du patron sont répartis ainsi. Le client est <code>VueAdministrateur</code> : c'est lui qui crée la commande concrète et lui associe son récepteur. L'invocateur est <code>InvokerCommandes</code> : il reçoit la commande avec <code>execute(c)</code>, l'exécute sans savoir ce qu'elle fait, garde l'historique et appelle <code>undo()</code>. Les interfaces <code>Commande</code> et <code>CommandeAnnulable</code> jouent le rôle de la commande abstraite, et les 16 classes comme <code>CommandeCreerVoyage</code> ou <code>CommandeModifierLieu</code> sont les commandes concrètes. Enfin, les récepteurs sont les contrôleurs (<code>ControleurLieu</code>, <code>ControleurExploitant</code>, <code>ControleurVoyage</code>, <code>ControleurSection</code> et <code>ControleurConsultation</code>), qui font réellement le travail.</p>
 <p>Chaque opération de l'administrateur est une commande. Les opérations qui modifient le système réalisent l'interface <code>CommandeAnnulable</code> (avec la méthode <code>unexecute()</code>). Comme précisé dans les hypothèses, les consultations et les recherches réalisent seulement l'interface <code>Commande</code>, qui ne contient que <code>execute()</code>, puisqu'elles n'ont rien à annuler. Chaque commande garde une référence vers le contrôleur qui fait le travail (le récepteur) et les paramètres de l'opération.</p>
 <p><code>VueAdministrateur</code> crée la commande et la donne à <code>InvokerCommandes</code>, qui l'exécute et l'ajoute à son historique. Pour annuler, <code>undo()</code> retire la dernière commande et appelle son <code>unexecute()</code>. Une commande de modification ou de suppression garde l'ancien état de l'objet pour pouvoir le remettre.</p>
 <p>Le diagramme de séquence (figure 8) montre la création puis l'annulation d'un voyage. <code>VueAdministrateur</code> crée une <code>CommandeCreerVoyage</code> avec le receiver (<code>ControleurVoyage</code>) et les paramètres, puis la donne à <code>InvokerCommandes</code> avec <code>execute(c)</code>. L'invocateur appelle <code>execute()</code>, et la commande délègue à <code>creerVoyage(type, infos)</code> en gardant le voyage créé. Lors d'un <code>undo()</code>, l'invocateur retire la commande de l'historique et appelle <code>unexecute()</code>, qui supprime ce voyage avec <code>supprimerVoyage(type, voyageCree.getNumero())</code>.</p>
-
+<p>NB : toutes les classes commandes ont les méthodes execute() et unexecute(), mais pour des raisons de lisibilité, nous les avons omises dans certaines classes.</p>
 <h3>1.6 Visiteur</h3>
 <figure class="diagramme">
-    <img alt="diagramme de classes visiteur" src="./images/06_visiteur_classes.png">
+    <img alt="diagramme de classes visiteur" src="./images/06_visiteur_classes_complet.png">
 <figcaption>Figure 11 - Patron Visiteur : diagramme de classes</figcaption>
 </figure>
 <figure class="diagramme">
@@ -310,7 +311,7 @@ figure.diagramme figcaption { margin-top:10px; font-size:18px; font-style:italic
 <p>Le Memento permet au client de revenir à une recherche précédente.&nbsp;&nbsp;<code>InfosRecherche</code> est le créateur : <code>etablir()</code> sauvegarde ses critères actuels dans un <code>Memento</code>, et <code>restaurer(m)</code> les remet. Le <code>Memento</code> contient un <code>EtatRecherche</code> (type de voyage, origine, destination, date et type de section). <code>ControleurRecherche</code> est le caretaker, il conserve les mementos dans une liste sans jamais lire leur contenu.</p>
 
 <h3>2.2 État</h3><figure class="diagramme">
-    <img alt="diagramme de classes état" src="./images/08_etat_classes.png">
+    <img alt="diagramme de classes état" src="./images/etatdiagrammeclasse.jpg">
 <figcaption>Figure 14 - Patron État</figcaption>
 </figure>
 <p>Le patron État gère le cycle de vie d'une réservation. <code>Reservation</code>&nbsp; garde une référence vers son état courant (<code>-etat</code>) et lui délègue <code>estActive(t)</code>, <code>estExpiree(t)</code>, <code>estPayable(t)</code> et <code>marquerPayee(p)</code>. <code>EtatReservation</code> est l'interface des états, et <code>ReservationEnAttente</code>, <code>ReservationConfirmee</code> et <code>ReservationExpiree</code> sont les états concrets. Une réservation commence en attente : elle est active et payable tant que son délai n'est pas dépassé. Quand le paiement est enregistré, l'état en attente crée un état <code>ReservationConfirmee</code> et le donne à la réservation avec <code>setEtat()</code>. Si le délai est dépassé avant le paiement, il crée plutôt un état <code>ReservationExpiree</code>. Ce sont donc les états eux-mêmes qui décident des transitions, et seul <code>ReservationEnAttente</code> peut créer les deux autres.</p>
