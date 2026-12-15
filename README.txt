@@ -27,7 +27,6 @@ generique/observation/  Observer, DatabaseSystem
 controleurs/            Infos*, Details*, RecuPaiement (DTO)            
                         Controleur*                                         
 domaine/...             TypeLieu, TypeExploitant, TypeVoyage, Priorite      
-=
 
 
 - Plusieurs fenetres client et administrateur en meme temps, synchronisees
